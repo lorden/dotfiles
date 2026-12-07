@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""Calendar popup for the Waybar clock: a month calendar plus world clocks.
+
+Clicking the clock runs this script, which opens the popup or closes it when
+it is already open. It stays open until the clock is clicked again or Esc is
+pressed. Hyprland places it under the bar (rule `desk-calendar` in
+~/.config/hypr/conf/windows.conf). Colors come from the current desk theme.
+"""
+
+import datetime
+import os
+import pathlib
+import re
+import signal
+import sys
+import zoneinfo
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("GLibUnix", "2.0")
+from gi.repository import GLib, GLibUnix, Gtk  # noqa: E402
+
+APP_ID = "desk.calendar"
+PID_FILE = pathlib.Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "desk-calendar.pid"
+THEME = pathlib.Path.home() / ".local/state/desk/theme/waybar.css"
+ZONES = [
+    ("Local", None),
+    ("Reykjavík", "Atlantic/Reykjavik"),
+    ("Buenos Aires", "America/Argentina/Buenos_Aires"),
+]
+
+
+def close_running() -> bool:
+    """Close an open popup. Returns True when there was one."""
+    try:
+        pid = int(PID_FILE.read_text())
+        os.kill(pid, signal.SIGTERM)
+        return True
+    except (FileNotFoundError, ValueError, ProcessLookupError):
+        PID_FILE.unlink(missing_ok=True)
+        return False
+
+
+def theme_css() -> str:
+    """CSS for the popup, using the desk theme's colors when available."""
+    colors = {"foreground": "#f6dcac", "background": "#05182e", "accent": "#faa968", "muted": "#2a6b78"}
+    try:
+        for name, value in re.findall(r"@define-color\s+(\w+)\s+(#[0-9a-fA-F]+);", THEME.read_text()):
+            colors[name] = value
+    except OSError:
+        pass
+    c = colors
+    return f"""
+    window {{ background: {c['background']}; color: {c['foreground']};
+              font-family: 'JetBrainsMono Nerd Font'; font-size: 12px; }}
+    calendar {{ background: transparent; color: {c['foreground']}; border: none; }}
+    calendar > header {{ border: none; }}
+    calendar button {{ color: {c['foreground']}; background: transparent; }}
+    calendar button:hover {{ background: {c['muted']}; }}
+    calendar > grid > label.day-name, calendar > grid > label.week-number {{ opacity: 0.6; }}
+    calendar > grid > label.day-number.other-month {{ opacity: 0.35; }}
+    calendar > grid > label.today {{ color: {c['accent']}; font-weight: bold; }}
+    calendar > grid > label:selected {{ background: {c['muted']}; color: {c['foreground']}; }}
+    .zone {{ opacity: 0.7; }}
+    .time {{ font-weight: bold; }}
+    .today-button {{ margin-top: 4px; }}
+    """
+
+
+class Popup(Gtk.Application):
+    """The popup window and its once-a-second clock refresh."""
+
+    def __init__(self) -> None:
+        super().__init__(application_id=APP_ID)
+        self.time_labels: list[tuple[Gtk.Label, str | None]] = []
+
+    def do_activate(self) -> None:
+        css = Gtk.CssProvider()
+        css.load_from_string(theme_css())
+        Gtk.StyleContext.add_provider_for_display(
+            Gtk.Widget.get_display(Gtk.Label()), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+
+        win = Gtk.ApplicationWindow(application=self, title="Calendar", resizable=False, decorated=False)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        for side in ("top", "bottom", "start", "end"):
+            getattr(box, f"set_margin_{side}")(12)
+
+        self.calendar = Gtk.Calendar(show_week_numbers=True)
+        box.append(self.calendar)
+
+        today = Gtk.Button(label="Today")
+        today.add_css_class("flat")
+        today.add_css_class("today-button")
+        today.connect("clicked", lambda _b: self.calendar.select_day(GLib.DateTime.new_now_local()))
+        box.append(today)
+
+        grid = Gtk.Grid(column_spacing=16, row_spacing=4)
+        for row, (name, zone) in enumerate(ZONES):
+            label = Gtk.Label(label=name, xalign=0)
+            label.add_css_class("zone")
+            value = Gtk.Label(xalign=1, hexpand=True)
+            value.add_css_class("time")
+            grid.attach(label, 0, row, 1, 1)
+            grid.attach(value, 1, row, 1, 1)
+            self.time_labels.append((value, zone))
+        box.append(grid)
+
+        keys = Gtk.EventControllerKey()
+        keys.connect("key-pressed", lambda _c, key, _code, _mod: key == 0xFF1B and (self.quit() or True))
+        win.add_controller(keys)
+
+        win.set_child(box)
+        # A second click on the clock sends SIGTERM: close cleanly from the main loop.
+        GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, lambda: self.quit() or False)
+
+        self.tick()
+        GLib.timeout_add_seconds(1, self.tick)
+        win.present()
+
+    def tick(self) -> bool:
+        now = datetime.datetime.now().astimezone()
+        for label, zone in self.time_labels:
+            t = now if zone is None else now.astimezone(zoneinfo.ZoneInfo(zone))
+            label.set_text(t.strftime("%a %H:%M"))
+        return True
+
+
+def main() -> int:
+    if close_running():
+        return 0
+    PID_FILE.write_text(str(os.getpid()))
+    try:
+        return Popup().run([])
+    finally:
+        PID_FILE.unlink(missing_ok=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

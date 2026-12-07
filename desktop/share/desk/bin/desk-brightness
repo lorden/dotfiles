@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# brightness up|down: change the laptop backlight by 5% through logind (no root
+# or video group needed) and show the level in swayosd.
+set -euo pipefail
+dev=/sys/class/backlight/intel_backlight
+max=$(<"$dev/max_brightness")
+cur=$(<"$dev/brightness")
+step=$(( max / 20 ))
+case "${1:-}" in
+    up) new=$(( cur + step )) ;;
+    down) new=$(( cur - step )) ;;
+    *) echo "usage: brightness up|down" >&2; exit 2 ;;
+esac
+# Never fully black: keep at least 1%.
+min=$(( max / 100 > 0 ? max / 100 : 1 ))
+(( new > max )) && new=$max
+(( new < min )) && new=$min
+busctl call org.freedesktop.login1 /org/freedesktop/login1/session/auto \
+    org.freedesktop.login1.Session SetBrightness ssu backlight "${dev##*/}" "$new"
+swayosd-client --custom-icon display-brightness-symbolic \
+    --custom-progress "$(awk -v n="$new" -v m="$max" 'BEGIN{printf "%.2f", n/m}')" >/dev/null 2>&1 || true

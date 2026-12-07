@@ -1,0 +1,49 @@
+#!/bin/bash
+# desk-lid: the session's lid policy, the job GNOME used to do.
+#
+# logind's own lid handling suspends whenever the lid is closed and no external
+# screen is *active*, and a screen blanked by hypridle counts as inactive. So a
+# closed, docked laptop got suspended minutes after the screen went dark. This
+# takes the lid away from logind and applies one rule instead:
+#
+#     lid closed and no external screen connected  ->  suspend
+#
+#   desk-lid hold          hold logind's lid inhibitor for as long as Hyprland
+#                          runs (autostart.conf)
+#   desk-lid check [secs]  apply the rule, after an optional settle time. Run on
+#                          lid close (bindings.conf), on undock (kanshi "laptop"
+#                          profile) and after resume (hypridle.conf). Does
+#                          nothing unless both conditions hold.
+
+case "$1" in
+  hold)
+    # One holder is enough; a second login-time start just exits.
+    systemd-inhibit --list --no-legend 2>/dev/null | grep -q 'desk-lid' && exit 0
+    pid=$(hyprctl instances -j | jq -r --arg sig "$HYPRLAND_INSTANCE_SIGNATURE" \
+      '.[] | select(.instance == $sig) | .pid')
+    [ -n "$pid" ] || exit 1
+    # tail exits when Hyprland does, which hands the lid back to logind.
+    exec systemd-inhibit --what=handle-lid-switch --mode=block --who=desk-lid \
+      --why="Hyprland session handles the lid (desk-lid check)" \
+      tail --pid="$pid" -f /dev/null
+    ;;
+  check)
+    delay=${2:-0}
+    start=$(date +%s)
+    sleep "$delay"
+    # The settle time does not tick while suspended. If far more wall-clock time
+    # passed than we slept, we were suspended meanwhile: a newer check owns it.
+    [ $(( $(date +%s) - start )) -gt $(( delay + 5 )) ] && exit 0
+    grep -qs closed /proc/acpi/button/lid/*/state || exit 0
+    for status in /sys/class/drm/card*-*/status; do
+      case "$status" in *-eDP-*|*-LVDS-*|*-DSI-*) continue ;; esac
+      [ "$(cat "$status" 2>/dev/null)" = connected ] && exit 0
+    done
+    # hypridle's before_sleep_cmd locks the session on the way down.
+    systemctl suspend
+    ;;
+  *)
+    echo "usage: desk-lid hold | check [settle-seconds]" >&2
+    exit 2
+    ;;
+esac

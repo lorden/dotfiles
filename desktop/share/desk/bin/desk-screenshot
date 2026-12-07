@@ -1,0 +1,13 @@
+#!/bin/bash
+# desk-screenshot [region|window|output]  -> saves to ~/inbox and copies to clipboard
+DIR="$HOME/inbox"; mkdir -p "$DIR"
+F="$DIR/screenshot-$(date +%Y-%m-%d_%H-%M-%S).png"
+case "${1:-region}" in
+  region) GEOM=$(slurp -d) || exit 0; grim -g "$GEOM" "$F" ;;
+  window) GEOM=$(hyprctl activewindow -j | jq -r '"\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"'); grim -g "$GEOM" "$F" ;;
+  output) grim -o "$(hyprctl activeworkspace -j | jq -r .monitor)" "$F" ;;
+esac
+[ -f "$F" ] || exit 1
+wl-copy < "$F"
+ACTION=$(notify-send -i "$F" -A open=Open "Screenshot saved" "Copied to clipboard" -t 4000)
+[ "$ACTION" = open ] && xdg-open "$F"

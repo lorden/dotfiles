@@ -1,0 +1,47 @@
+# Display layouts per set of connected screens (kanshi). The first profile whose
+# outputs match exactly what is plugged in is applied on every hotplug.
+# Imported from GNOME's ~/.config/monitors.xml; `desk-monitors-save` appends the
+# current layout as a new profile. Docs: man 5 kanshi
+#
+# External screens that replace the laptop panel sit at 1920,0, not 0,0: kanshi
+# moves them before it turns the panel off, and an overlap at 0,0 makes Hyprland
+# warn "Your monitor layout is set up incorrectly".
+
+# Undocking with the lid closed suspends (after 5 s, so a quick replug does not).
+profile laptop {
+    output eDP-1 enable mode 1920x1200@60 position 0,0 scale 1
+    exec ~/.local/share/desk/bin/desk-lid check 5
+}
+
+profile hp-m34d {
+    output eDP-1 disable
+    output "HP Inc. HP M34d WQHD CNC2101V80" enable mode 3440x1440@60 position 1920,0 scale 1
+}
+
+profile hp-z27n {
+    output eDP-1 disable
+    output "HP Inc. HP Z27n G2 6CM9380M23" enable mode 2560x1440@60 position 1920,0 scale 1
+}
+
+profile lenovo-l27m {
+    output eDP-1 disable
+    output "Lenovo Group Limited L27m-30 UPB5W43L" enable mode 1920x1080@60 position 1920,0 scale 1
+}
+
+profile asus-vn279 {
+    output eDP-1 disable
+    output "Ancor Communications Inc VN279 M3LMQS409545" enable mode 1920x1080@50 position 1920,0 scale 1
+}
+
+# Projectors were mirrored in GNOME. kanshi cannot mirror, so Hyprland does it.
+profile optoma-projector {
+    output eDP-1 enable mode 1920x1080@60 position 0,0 scale 1
+    output "Optoma Corporation*" enable mode 1920x1080@60 position 0,0 scale 1
+    exec hyprctl keyword monitor "desc:Optoma Corporation, 1920x1080@60, 0x0, 1, mirror, eDP-1"
+}
+
+profile logi-hdmi {
+    output eDP-1 enable mode 1920x1080@60 position 0,0 scale 1
+    output "Toshiba America Info Systems Inc*" enable mode 1920x1080@60 position 0,0 scale 1
+    exec hyprctl keyword monitor "desc:Toshiba America Info Systems Inc, 1920x1080@60, 0x0, 1, mirror, eDP-1"
+}

@@ -1,0 +1,44 @@
+#!/bin/bash
+# desk-screen-on: turn the screens back on after hypridle blanked them, and
+# check that they really lit up.
+#
+# A plain `hyprctl dispatch dpms on` can fail in the kernel ("atomic drm
+# request: failed to commit: Invalid argument"). Hyprland then believes the
+# screen is on and never tries again, so it stays black until the cable is
+# replugged. This compares Hyprland's view with the kernel's and, when they
+# disagree, makes Hyprland try again with a dpms off/on of the dark screen, up
+# to three times a few seconds apart. Every incident is logged to
+# ~/.local/state/desk/screen-on.log, with whether a retry fixed it.
+
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/desk-screen-on.lock"
+flock -n 9 || exit 0   # hypridle fires on-resume and after_sleep_cmd together
+
+log="${XDG_STATE_HOME:-$HOME/.local/state}/desk/screen-on.log"
+note() { mkdir -p "${log%/*}"; printf '%s %s\n' "$(date '+%F %T')" "$*" >> "$log"; }
+
+# Screens Hyprland considers on that the kernel is not driving.
+dark() {
+  hyprctl monitors -j | jq -r '.[] | select(.dpmsStatus and (.disabled | not)) | .name' |
+    while read -r name; do
+      for conn in /sys/class/drm/card*-"$name"; do
+        [ "$(cat "$conn/status" 2>/dev/null)" = connected ] || continue
+        [ "$(cat "$conn/enabled" 2>/dev/null)" = enabled ] || echo "$name"
+      done
+    done
+}
+
+hyprctl dispatch dpms on >/dev/null
+sleep 2
+screens=$(dark)
+[ -z "$screens" ] && exit 0
+note "dark after dpms on: $(echo $screens)"
+
+for try in 1 2 3; do
+  for s in $screens; do hyprctl dispatch dpms off "$s" >/dev/null; done
+  sleep 1
+  hyprctl dispatch dpms on >/dev/null
+  sleep 2
+  screens=$(dark)
+  [ -z "$screens" ] && { note "recovered by dpms off/on, try $try"; exit 0; }
+done
+note "still dark after 3 retries: $(echo $screens) (replug the cable)"

@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# monitors-save [name]: remember the current screen layout. Writes a kanshi
+# profile for exactly the screens connected now (replacing an earlier one for
+# the same screens) and reloads kanshi, so the layout comes back on replug.
+set -euo pipefail
+config=$(readlink -f "${XDG_CONFIG_HOME:-$HOME/.config}/kanshi/config")
+json=$(hyprctl monitors all -j)
+# Built-in panels by connector name, external screens by make/model/serial.
+lines=$(jq -r '
+  sort_by(.name)[] |
+  (if (.name | test("^eDP")) then .name else "\"" + .description + "\"" end) as $id |
+  if .disabled then "    output \($id) disable"
+  else "    output \($id) enable mode \(.width)x\(.height)@\(.refreshRate | round) position \(.x),\(.y) scale \(.scale)" end' <<<"$json")
+ids=$(jq -r 'map(if (.name | test("^eDP")) then .name else .description end) | sort | join(" + ")' <<<"$json")
+name=${1:-saved-$(printf '%s' "$ids" | md5sum | cut -c1-8)}
+# Drop an earlier saved profile with this name, then append.
+awk -v n="$name" '
+  $1 == "profile" && $2 == n { skip = 1; next }
+  skip && /^}/ { skip = 0; next }
+  !skip' "$config" > "$config.tmp"
+printf '\n# %s\nprofile %s {\n%s\n}\n' "$ids" "$name" "$lines" >> "$config.tmp"
+mv "$config.tmp" "$config"
+kanshictl reload >/dev/null 2>&1 || true
+echo "Saved profile $name:"; echo "$lines"

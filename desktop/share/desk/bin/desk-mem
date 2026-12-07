@@ -1,0 +1,72 @@
+#!/usr/bin/python3 -I
+"""Waybar RAM indicator: prints one JSON line with %, warning class and a
+tooltip listing swap and the top memory users."""
+import json
+import os
+import time
+from collections import defaultdict
+
+PAGE_KB = os.sysconf("SC_PAGE_SIZE") // 1024
+
+
+def meminfo():
+    m = {}
+    with open("/proc/meminfo") as f:
+        for line in f:
+            k, v = line.split(":", 1)
+            m[k] = int(v.split()[0])  # kB
+    return m
+
+
+def gib(kb):
+    return f"{kb / 1048576:.1f}G"
+
+
+def top_apps(n=5):
+    # PSS (proportional set size) splits shared pages between processes, so
+    # summing per app (Chrome, Slack, ...) doesn't overcount like RSS does.
+    totals = defaultdict(int)
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            # Cheap RSS pre-filter (statm field 2, in pages): smaps_rollup is
+            # expensive, so only read it for processes above ~30 MB.
+            with open(f"/proc/{pid}/statm") as f:
+                if int(f.read().split()[1]) * PAGE_KB < 30 * 1024:
+                    continue
+            with open(f"/proc/{pid}/comm") as f:
+                name = f.read().strip()
+            with open(f"/proc/{pid}/smaps_rollup") as f:
+                for line in f:
+                    if line.startswith("Pss:"):
+                        totals[name] += int(line.split()[1])
+                        break
+        except OSError:
+            continue
+    return sorted(totals.items(), key=lambda x: -x[1])[:n]
+
+
+def status():
+    m = meminfo()
+    total, avail = m["MemTotal"], m["MemAvailable"]
+    used = total - avail
+    pct = round(used * 100 / total)
+    swap_used = m["SwapTotal"] - m["SwapFree"]
+
+    cls = "critical" if pct >= 90 else "warning" if pct >= 75 else "normal"
+    lines = [
+        f"RAM   {gib(used)} / {gib(total)}  ({pct}%)",
+        f"Avail {gib(avail)}",
+        f"Swap  {gib(swap_used)} / {gib(m['SwapTotal'])}",
+        "",
+        "Top apps:",
+    ] + [f"  {gib(kb):>6}  {name}" for name, kb in top_apps()]
+
+    print(json.dumps({"text": f"󰍛 {pct}%", "class": cls, "percentage": pct, "tooltip": "\n".join(lines)}), flush=True)
+
+
+# Long-running: waybar reads one JSON line per update.
+while True:
+    status()
+    time.sleep(5)

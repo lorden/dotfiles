@@ -1,0 +1,124 @@
+{
+  "reload_style_on_change": true,
+  "layer": "top",
+  "position": "top",
+  "spacing": 0,
+  "height": 26,
+  "modules-left": ["custom/logo", "hyprland/workspaces"],
+  "modules-center": ["clock", "custom/nightlight", "custom/dnd"],
+  "modules-right": ["image#hippo", "tray", "bluetooth", "network", "pulseaudio", "cpu", "temperature", "custom/memory", "battery"],
+
+  "hyprland/workspaces": {
+    "on-click": "activate",
+    "format": "{icon}",
+    "format-icons": {
+      "default": "", "1": "CLI", "2": "Slack", "3": "Browser", "4": "4", "5": "5",
+      "6": "6", "7": "7", "8": "8", "9": "9", "10": "0"
+    },
+    "persistent-workspaces": { "1": [], "2": [], "3": [], "4": [], "5": [] }
+  },
+  "custom/logo": {
+    "format": "\uf359",
+    "on-click": "~/.local/share/desk/bin/desk-menu",
+    "on-click-right": "ghostty",
+    "tooltip-format": "Menu\n\nSuper + Alt + Space"
+  },
+  "cpu": {
+    "interval": 5,
+    "format": "󰻠 {usage}%",
+    "states": { "warning": 70, "critical": 90 },
+    "tooltip-format": "CPU {usage}%  load {load}",
+    "on-click": "ghostty -e btop"
+  },
+  "temperature": {
+    "hwmon-path-abs": "/sys/devices/platform/coretemp.0/hwmon",
+    "input-filename": "temp1_input",
+    "interval": 5,
+    "warning-threshold": 80,
+    "critical-threshold": 90,
+    "format": "{temperatureC}°",
+    "format-critical": " {temperatureC}°",
+    "tooltip-format": "CPU package {temperatureC}°C",
+    "on-click": "ghostty -e btop"
+  },
+  "custom/memory": {
+    "exec": "~/.local/share/desk/bin/desk-mem",
+    "return-type": "json",
+    "restart-interval": 5,
+    "on-click": "ghostty -e btop"
+  },
+  "clock": {
+    "format": "{:L%A %Y-%m-%d %H:%M:%S}",
+    "interval": 1,
+    "tooltip": false,
+    "on-click": "~/.local/share/desk/bin/desk-calendar"
+  },
+  "network": {
+    "format-icons": ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"],
+    "format": "{icon}",
+    "format-wifi": "{icon}",
+    "format-ethernet": "󰀂",
+    "format-disconnected": "󰤮",
+    "tooltip-format-wifi": "{essid} ({frequency} GHz)\n⇣{bandwidthDownBytes}  ⇡{bandwidthUpBytes}",
+    "tooltip-format-ethernet": "⇣{bandwidthDownBytes}  ⇡{bandwidthUpBytes}",
+    "tooltip-format-disconnected": "Disconnected",
+    "interval": 3,
+    "spacing": 1,
+    "on-click": "ghostty -e nmtui"
+  },
+  "battery": {
+    "format": "{capacity}% {icon}",
+    "format-discharging": "{icon}",
+    "format-charging": "{icon}",
+    "format-plugged": "",
+    "format-icons": {
+      "charging": ["󰢜", "󰂆", "󰂇", "󰂈", "󰢝", "󰂉", "󰢞", "󰂊", "󰂋", "󰂅"],
+      "default": ["󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"]
+    },
+    "format-full": "󰂅",
+    "tooltip-format-discharging": "{power:>1.0f}W↓ {capacity}%",
+    "tooltip-format-charging": "{power:>1.0f}W↑ {capacity}%",
+    "interval": 5,
+    "states": { "warning": 20, "critical": 10 }
+  },
+  "bluetooth": {
+    "format": "󰂯",
+    "format-disabled": "󰂲",
+    "format-connected": "󰂱",
+    "format-no-controller": "",
+    "tooltip-format": "Devices connected: {num_connections}",
+    "on-click": "~/.local/share/desk/bin/desk-bluetooth-panel"
+  },
+  "pulseaudio": {
+    "format": "{icon}",
+    "on-click": "pavucontrol",
+    "on-click-right": "pamixer -t",
+    "tooltip-format": "Volume {volume}%\nClick: mixer · Right-click: mute · Scroll: volume",
+    "scroll-step": 5,
+    "format-muted": "󰖁",
+    "format-icons": { "headphone": "󰋋", "headset": "󰋎", "default": ["󰕿", "󰖀", "󰕾"] }
+  },
+  "custom/nightlight": {
+    "exec": "pgrep -x wlsunset >/dev/null && echo '{\"text\":\"󰔎\",\"tooltip\":\"Nightlight on\"}' || echo '{}'",
+    "return-type": "json",
+    "interval": 3,
+    "on-click": "~/.local/share/desk/bin/desk-toggle nightlight"
+  },
+  "custom/dnd": {
+    "exec": "makoctl mode 2>/dev/null | grep -q do-not-disturb && echo '{\"text\":\"󰂛\",\"tooltip\":\"Notifications silenced\"}' || echo '{}'",
+    "return-type": "json",
+    "interval": 3,
+    "on-click": "~/.local/share/desk/bin/desk-toggle dnd"
+  },
+  "image#hippo": {
+    "exec": "~/.local/share/desk/bin/desk-hippo",
+    "interval": 2,
+    "signal": 8,
+    "size": 13,
+    "on-click": "~/tools/hippo/hippo-tui-toggle.sh"
+  },
+  "tray": {
+    "icon-size": 12,
+    "spacing": 17
+  }
+}

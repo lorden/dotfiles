@@ -1,0 +1,13 @@
+---
+# Standalone: set up only the Hyprland desktop.
+#   ansible-playbook ansible/desktop_setup.yml -K
+# Config links only (no sudo, no packages):
+#   ansible-playbook ansible/desktop_setup.yml --tags links
+- name: Hyprland desktop
+  hosts: localhost
+  connection: local
+  gather_facts: no
+  tasks:
+    - name: Include desktop tasks
+      include_tasks: desktop.yml
+      tags: [always]

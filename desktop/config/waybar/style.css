@@ -1,0 +1,56 @@
+@import "../../.local/state/desk/theme/waybar.css";
+
+* {
+  background-color: @background;
+  color: @foreground;
+  border: none;
+  border-radius: 0;
+  min-height: 0;
+  font-family: 'JetBrainsMono Nerd Font';
+  font-size: 12px;
+}
+
+.modules-left { margin-left: 8px; }
+.modules-right { margin-right: 8px; }
+
+#workspaces button {
+  all: initial;
+  padding: 0 6px;
+  margin: 0 1.5px;
+  min-width: 9px;
+}
+#workspaces button.empty { opacity: 0.5; }
+#workspaces button.active,
+#workspaces button.active label { color: @accent; }
+
+#cpu, #custom-memory, #battery, #pulseaudio, #custom-logo {
+  min-width: 12px;
+  margin: 0 7.5px;
+}
+#tray { margin-right: 16px; }
+#bluetooth { margin-right: 17px; }
+#network { margin-right: 13px; }
+#custom-logo { font-size: 12px; margin-right: 10px; }
+#custom-nightlight, #custom-dnd { margin-left: 10px; }
+
+#temperature { margin-right: 7.5px; }
+
+#battery.warning { color: @accent; }
+#cpu.warning, #custom-memory.warning, #temperature.warning { color: @accent; }
+#cpu.critical, #custom-memory.critical, #temperature.critical { color: @red; }
+#battery.critical:not(.charging) { color: @red; }
+
+/* Tray menus: the * rule above wipes GTK's hover highlight, so restore it. */
+menu { padding: 4px 0; }
+menuitem { padding: 4px 10px; }
+/* Only the item's own parts: a submenu sits inside its parent menuitem. */
+menuitem:hover,
+menuitem:hover > *:not(menu),
+menuitem:hover > box > * { background-color: @muted; }
+menuitem:disabled * { opacity: 0.5; }
+
+tooltip { padding: 2px; }
+tooltip label { padding: 2px 6px; }
+
+/* hippo's launcher icon, just left of the tray */
+#image.hippo { margin-right: 17px; }

@@ -1,0 +1,63 @@
+#!/bin/bash
+# Focus mode: one task, a timer, and only the allowed apps on screen.
+#   desk-focus          start a session, or manage the running one (fuzzel menus)
+#   desk-focus banner   text feed for the banner bar (~/.config/waybar/focus.jsonc)
+# The work is done by focus-session, from the focus-tracker project; profiles
+# (which apps are allowed) live in ~/.config/focus-tracker/config.toml.
+PROJECT="${FOCUS_TRACKER_PROJECT:-$HOME/personal/code/productivity}"
+UV="$(command -v uv || echo "$HOME/.local/bin/uv")"
+
+fs() { "$UV" run --project "$PROJECT" --quiet focus-session "$@"; }
+
+menu() { # menu "Prompt" "opt1\nopt2..."
+  printf '%b' "$2" | fuzzel --dmenu --prompt "$1  " --width 44 --lines "$(printf '%b' "$2" | wc -l)"
+}
+
+failed() { notify-send -u critical "Focus mode" "$1"; }
+
+# A session is running: push the end back, or stop.
+manage() { # manage <status json>
+  local left out
+  left=$(jq -r '.left' <<<"$1")
+  case $(menu "Focus ($(( (left + 59) / 60 )) min left)" "Extend 10 min\nExtend 25 min\nEnd early\n") in
+    *"10 min"*) out=$(fs extend 10m 2>&1) || failed "$out" ;;
+    *"25 min"*) out=$(fs extend 25m 2>&1) || failed "$out" ;;
+    *End*)
+      # Keeping on is the default answer: ending early takes a deliberate choice.
+      case $(menu "End early?" "Keep going\nEnd now\n") in
+        *End*) out=$(fs end 2>&1) || failed "$out" ;;
+      esac ;;
+  esac
+}
+
+# No session: ask for the task, how long, and which apps.
+start() {
+  local task duration choice out
+  local -a allow
+
+  task=$(fuzzel --dmenu --prompt-only="Focus on  " --width 60) || return
+  [ -n "$task" ] || return
+
+  # Typing another length works too: 20, 50m, 1h30m.
+  duration=$(menu "For" "25m\n45m\n60m\n90m\n") || return
+  [ -n "$duration" ] || return
+
+  choice=$( { fs profiles | awk -F'\t' '{ printf "%s   (%s)\n", $1, $2 }'; echo "This workspace"; } |
+    fuzzel --dmenu --prompt "Allow  " --width 70 --lines 6) || return
+  case "$choice" in
+    "") return ;;
+    "This workspace") allow=(--here) ;;
+    *) allow=(--profile "${choice%% *}") ;;
+  esac
+
+  out=$(fs start --for "$duration" "${allow[@]}" -- "$task" 2>&1) || failed "$out"
+}
+
+case "${1:-menu}" in
+  banner) exec "$UV" run --project "$PROJECT" --quiet focus-session banner ;;
+  menu)
+    pkill -x fuzzel && exit 0
+    status=$(fs status --json 2>/dev/null)
+    if [ "$(jq -r '.active' <<<"$status" 2>/dev/null)" = true ]; then manage "$status"; else start; fi ;;
+  *) echo "usage: desk-focus [banner]" >&2; exit 2 ;;
+esac

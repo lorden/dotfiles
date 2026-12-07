@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Waybar's Bluetooth click: bring an open Blueman window here, or start one.
+# Output goes to a log so a failed start is visible.
+addr=$(hyprctl clients -j | jq -r 'first(.[] | select(.class == "blueman-manager") | .address) // empty')
+if [ -n "$addr" ]; then
+    hyprctl dispatch movetoworkspacesilent "$(hyprctl activeworkspace -j | jq -r .id),address:$addr" >/dev/null
+    hyprctl dispatch focuswindow "address:$addr" >/dev/null
+else
+    setsid blueman-manager >>"${XDG_STATE_HOME:-$HOME/.local/state}/bluetooth-panel.log" 2>&1 </dev/null &
+fi

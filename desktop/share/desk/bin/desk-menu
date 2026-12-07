@@ -1,0 +1,95 @@
+#!/bin/bash
+# System menu built on fuzzel. Usage: desk-menu [section]
+B="$HOME/.local/share/desk/bin"
+TERMINAL="${TERMINAL:-ghostty}"
+
+menu() { # menu "Prompt" "opt1\nopt2..."
+  printf '%b' "$2" | fuzzel --dmenu --prompt "$1  " --width 32 --lines "$(printf '%b' "$2" | wc -l)"
+}
+
+term() { setsid "$TERMINAL" -e "$@" >/dev/null 2>&1 & }
+
+show_main() {
+  case $(menu "Go" "󰀻  Apps\n\U000f04fe  Focus\n  Learn\n  Capture\n󰔎  Style\n  Toggle\n  Setup\n  System\n") in
+    *Apps*) fuzzel ;;
+    *Focus*) "$B/desk-focus" ;;
+    *Learn*) show_learn ;;
+    *Capture*) show_capture ;;
+    *Style*) show_style ;;
+    *Toggle*) show_toggle ;;
+    *Setup*) show_setup ;;
+    *System*) show_system ;;
+  esac
+}
+
+show_learn() {
+  case $(menu "Learn" "  Keybindings\n  Hyprland wiki\n") in
+    *Keybindings*) "$B/desk-keybinds" ;;
+    *Hyprland*) xdg-open https://wiki.hypr.land ;;
+  esac
+}
+
+show_capture() {
+  case $(menu "Capture" "  Screenshot region\n  Screenshot window\n  Screenshot display\n󰃉  Color picker\n") in
+    *region*) sleep 0.2; "$B/desk-screenshot" region ;;
+    *window*) sleep 0.2; "$B/desk-screenshot" window ;;
+    *display*) sleep 0.2; "$B/desk-screenshot" output ;;
+    *Color*) sleep 0.2; hyprpicker -a ;;
+  esac
+}
+
+show_style() {
+  case $(menu "Style" "󰸌  Theme\n  Next background\n") in
+    *Theme*) show_theme ;;
+    *background*) "$B/desk-bg-next" ;;
+  esac
+}
+
+show_theme() {
+  local cur choice
+  cur=$(cat "$HOME/.local/state/desk/current" 2>/dev/null)
+  choice=$(ls "$HOME/.local/share/desk/themes" | fuzzel --dmenu --prompt "Theme ($cur)  " --width 32 --lines 15)
+  [ -n "$choice" ] && "$B/desk-theme-set" "$choice"
+}
+
+show_toggle() {
+  case $(menu "Toggle" "󱫖  Top bar\n󰔎  Nightlight\n󱫖  Idle lock\n󰂛  Do not disturb\n  Window gaps\n") in
+    *bar*) "$B/desk-toggle" bar ;;
+    *Nightlight*) "$B/desk-toggle" nightlight ;;
+    *Idle*) "$B/desk-toggle" idle ;;
+    *disturb*) "$B/desk-toggle" dnd ;;
+    *gaps*) "$B/desk-toggle" gaps ;;
+  esac
+}
+
+show_setup() {
+  case $(menu "Setup" "  Audio\n  Wi-Fi\n󰂯  Bluetooth\n󰍹  Hyprland config\n  Keybindings config\n  Waybar config\n") in
+    *Audio*) pavucontrol ;;
+    *Wi-Fi*) term nmtui ;;
+    *Bluetooth*) blueman-manager ;;
+    *Hyprland*) xdg-open "$HOME/.config/hypr/hyprland.conf" ;;
+    *Keybindings*) xdg-open "$HOME/.config/hypr/conf/bindings.conf" ;;
+    *Waybar*) xdg-open "$HOME/.config/waybar/config.jsonc" ;;
+  esac
+}
+
+show_system() {
+  case $(menu "System" "  Lock\n󰒲  Suspend\n󰍃  Log out\n󰜉  Restart\n󰐥  Shutdown\n") in
+    *Lock*) loginctl lock-session ;;
+    *Suspend*) systemctl suspend ;;
+    *Log*) hyprctl dispatch exit ;;
+    *Restart*) systemctl reboot ;;
+    *Shutdown*) systemctl poweroff ;;
+  esac
+}
+
+pkill -x fuzzel && exit 0
+case "${1:-main}" in
+  main) show_main ;;
+  capture) show_capture ;;
+  theme) show_theme ;;
+  toggle) show_toggle ;;
+  system) show_system ;;
+  learn) show_learn ;;
+  *) show_main ;;
+esac

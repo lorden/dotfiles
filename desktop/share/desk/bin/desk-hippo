@@ -1,0 +1,63 @@
+#!/usr/bin/python3 -I
+"""Waybar image module for hippo: prints the icon's path, then its tooltip.
+
+The icon is the hippo mark (icons/hippo-mask.png beside this bin/) tinted with
+the current desk theme: the foreground color normally, the accent color while
+hippo's window is showing (the Hyprland special workspace "hippo"). Tinted
+copies are cached by color, so a theme change just makes new ones.
+"""
+import json
+import re
+import subprocess
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+MASK = HERE.parent / "icons" / "hippo-mask.png"
+THEME = Path.home() / ".local/state/desk/theme/waybar.css"
+CACHE = Path.home() / ".cache/desk"
+DEFAULTS = {"foreground": "#f6dcac", "accent": "#faa968"}
+
+
+def colors():
+    found = dict(DEFAULTS)
+    try:
+        for name, value in re.findall(r"@define-color\s+(\w+)\s+(#[0-9a-fA-F]{6})", THEME.read_text()):
+            found[name] = value.lower()
+    except OSError:
+        pass
+    return found
+
+
+def icon(color):
+    out = CACHE / f"hippo-{color.lstrip('#')}.png"
+    if not out.exists():
+        from PIL import Image
+
+        CACHE.mkdir(parents=True, exist_ok=True)
+        mask = Image.open(MASK).convert("L")
+        rgb = tuple(int(color[i:i + 2], 16) for i in (1, 3, 5))
+        tinted = Image.new("RGBA", mask.size, rgb + (0,))
+        tinted.putalpha(mask)
+        tmp = out.with_suffix(".tmp.png")
+        tinted.save(tmp)
+        tmp.replace(out)
+    return out
+
+
+def showing():
+    try:
+        monitors = json.loads(subprocess.run(["hyprctl", "monitors", "-j"], capture_output=True, text=True, timeout=2).stdout)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return False
+    return any(m.get("specialWorkspace", {}).get("name") == "special:hippo" for m in monitors)
+
+
+def main():
+    c = colors()
+    open_ = showing()
+    print(icon(c["accent"] if open_ else c["foreground"]))
+    print("Hippo: click to hide (Super+Z)" if open_ else "Hippo: click to open (Super+Z)")
+
+
+if __name__ == "__main__":
+    main()

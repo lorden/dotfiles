@@ -1,0 +1,20 @@
+#!/bin/bash
+# desk-toggle bar|nightlight|idle|dnd|gaps
+case "$1" in
+  bar) # every waybar except the focus mode banner (desk-focus), which stays up
+    for pid in $(pgrep -x waybar); do
+      grep -qa 'focus\.jsonc' "/proc/$pid/cmdline" || kill -SIGUSR1 "$pid"
+    done ;;
+  nightlight)
+    if pkill -x wlsunset; then notify-send -t 1500 "Nightlight off"
+    else setsid wlsunset -t 4000 -T 6500 -S 23:59 -s 00:00 >/dev/null 2>&1 & notify-send -t 1500 "Nightlight on"; fi ;;
+  idle)
+    if pkill -x hypridle; then notify-send -t 1500 "Idle lock disabled"
+    else setsid hypridle >/dev/null 2>&1 & notify-send -t 1500 "Idle lock enabled"; fi ;;
+  dnd)
+    if makoctl mode | grep -q do-not-disturb; then makoctl mode -r do-not-disturb; notify-send -t 1500 "Notifications on"
+    else notify-send -t 1500 "Notifications silenced"; sleep 1.6; makoctl mode -a do-not-disturb; fi ;;
+  gaps)
+    if [ "$(hyprctl getoption general:gaps_out -j | jq -r '.custom' | awk '{print $1}')" = "0" ]; then hyprctl reload
+    else hyprctl --batch "keyword general:gaps_out 0; keyword general:gaps_in 0; keyword general:border_size 0"; fi ;;
+esac

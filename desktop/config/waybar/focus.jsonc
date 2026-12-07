@@ -1,0 +1,28 @@
+// Focus mode banner: a second bar that is only up while a focus session runs.
+// focus-session's guard starts and stops it ([session] banner in
+// ~/.config/focus-tracker/config.toml); the text comes from `desk-focus banner`.
+// On the overlay layer, so it stays visible over fullscreen windows.
+{
+  "name": "focus",
+  "layer": "overlay",
+  "position": "top",
+  "height": 24,
+  "spacing": 0,
+  "reload_style_on_change": true,
+  // These three make the one module span the whole bar, so its state class
+  // (see focus.css) colors the strip from edge to edge: fixed-center off,
+  // expand-center, and "expand" on the module.
+  "fixed-center": false,
+  "modules-center": ["custom/focus"],
+  "expand-center": true,
+
+  "custom/focus": {
+    "exec": "~/.local/share/desk/bin/desk-focus banner",
+    "return-type": "json",
+    "expand": true,
+    // Through Hyprland, like the keybinding: a menu started from here directly
+    // would run inside the guard's unit and die with the banner when it ends
+    // the session.
+    "on-click": "hyprctl dispatch exec ~/.local/share/desk/bin/desk-focus"
+  }
+}

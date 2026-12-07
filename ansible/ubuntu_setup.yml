@@ -29,6 +29,10 @@
     - name: Include GNOME customization tasks
       include_tasks: gnome.yml
 
+    # Hyprland desktop (packages + config symlinks); needs fonts from gnome.yml
+    - name: Include Hyprland desktop tasks
+      include_tasks: desktop.yml
+
     # Install essential applications
     - name: Install applications
       apt:

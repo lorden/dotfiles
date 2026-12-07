@@ -1,0 +1,24 @@
+#!/bin/bash
+# desk-screen-off: hypridle's screen-off step.
+#
+# Turning the external monitor (HP M34d on USB-C) off with dpms can leave it
+# impossible to turn back on: the kernel then rejects every modeset ("atomic
+# drm request: failed to commit: Invalid argument" in the Hyprland log) and the
+# screen stays black until the cable is replugged. desk-screen-on's retries do
+# not get past it (seen 2026-12-04 and three times on 2026-12-05).
+#
+# Until the kernel-side cause is known, external screens are never turned off:
+# they keep showing the lock screen. Only the laptop panel is turned off, and
+# with no external screen connected this behaves like a plain `dpms off`.
+
+external=0
+for status in /sys/class/drm/card*-*/status; do
+  case "$status" in *-eDP-*|*-LVDS-*|*-DSI-*) continue ;; esac
+  [ "$(cat "$status" 2>/dev/null)" = connected ] && external=1
+done
+
+[ "$external" = 0 ] && exec hyprctl dispatch dpms off
+
+hyprctl monitors -j | jq -r '.[] | select(.disabled | not) | .name' |
+  grep -E '^(eDP|LVDS|DSI)-' |
+  while read -r name; do hyprctl dispatch dpms off "$name" >/dev/null; done

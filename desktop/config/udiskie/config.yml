@@ -1,0 +1,12 @@
+# udiskie: mount USB drives when they are plugged in (like GNOME did), under
+# /media/$USER/<label>. Started from Hyprland's autostart.
+program_options:
+  automount: true
+  notify: true
+  # A tray icon (in Waybar's tray) only while a drive is plugged in: click it
+  # to open, unmount or eject.
+  tray: auto
+  menu: flat
+  file_manager: xdg-open
+notifications:
+  timeout: 5

@@ -1,0 +1,5 @@
+#!/bin/bash
+# Show the current background (symlink in state dir) with swaybg.
+BG="$HOME/.local/state/desk/background"
+pkill -x swaybg
+[ -e "$BG" ] && setsid swaybg -i "$(readlink -f "$BG")" -m fill >/dev/null 2>&1 &

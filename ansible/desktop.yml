@@ -1,0 +1,131 @@
+---
+# Hyprland desktop: packages + config symlinks into ~/dotfiles/desktop.
+# Configs are symlinked, so edits on any machine land in the repo.
+# Fonts (JetBrainsMono Nerd Font) come from gnome.yml.
+
+- name: Set desktop paths
+  set_fact:
+    desk_src: "{{ playbook_dir }}/../desktop"
+    desk_home: "{{ lookup('env', 'HOME') }}"
+  tags: [links]
+
+- name: Install Hyprland desktop packages
+  become: yes
+  apt:
+    name:
+      - hyprland
+      - xdg-desktop-portal-hyprland
+      - hyprlock
+      - hypridle
+      - hyprpolkitagent
+      - hyprpicker
+      - waybar
+      - fuzzel
+      - mako-notifier
+      - libnotify-bin
+      - swaybg
+      - swayosd
+      - wlsunset
+      - grim
+      - slurp
+      - wl-clipboard
+      - cliphist
+      - jq
+      - btop
+      - ghostty
+      - kitty
+      - blueman
+      - pavucontrol
+      - pamixer
+      - brightnessctl
+      - playerctl
+      - network-manager-gnome
+      - nautilus
+    state: present
+  tags: [packages]
+
+# Everything below runs as the user, even when included from a become: yes play.
+- name: User config
+  become: no
+  tags: [links]
+  block:
+    - name: Create config directories
+      file:
+        path: "{{ desk_home }}/{{ item }}"
+        state: directory
+        mode: '0755'
+      loop:
+        - .config/hypr/conf
+        - .config/waybar
+        - .config/fuzzel
+        - .config/ghostty
+        - .config/kitty
+        - .config/btop
+        - .local/share/desk
+      tags: [links]
+
+    # Back up any real (non-symlink) file before replacing it with a link.
+    - name: Find existing configs to back up
+      stat:
+        path: "{{ desk_home }}/{{ item.dest }}"
+      loop: &desk_links
+        - { src: config/hypr/hyprland.conf,       dest: .config/hypr/hyprland.conf }
+        - { src: config/hypr/hyprlock.conf,       dest: .config/hypr/hyprlock.conf }
+        - { src: config/hypr/hypridle.conf,       dest: .config/hypr/hypridle.conf }
+        - { src: config/hypr/conf/autostart.conf, dest: .config/hypr/conf/autostart.conf }
+        - { src: config/hypr/conf/bindings.conf,  dest: .config/hypr/conf/bindings.conf }
+        - { src: config/hypr/conf/envs.conf,      dest: .config/hypr/conf/envs.conf }
+        - { src: config/hypr/conf/input.conf,     dest: .config/hypr/conf/input.conf }
+        - { src: config/hypr/conf/looknfeel.conf, dest: .config/hypr/conf/looknfeel.conf }
+        - { src: config/hypr/conf/windows.conf,   dest: .config/hypr/conf/windows.conf }
+        - { src: config/waybar/config.jsonc,      dest: .config/waybar/config.jsonc }
+        - { src: config/waybar/style.css,         dest: .config/waybar/style.css }
+        - { src: config/waybar/focus.jsonc,       dest: .config/waybar/focus.jsonc }
+        - { src: config/waybar/focus.css,         dest: .config/waybar/focus.css }
+        - { src: config/fuzzel/fuzzel.ini,        dest: .config/fuzzel/fuzzel.ini }
+        - { src: config/ghostty/config,           dest: .config/ghostty/config }
+        - { src: config/kitty/kitty.conf,         dest: .config/kitty/kitty.conf }
+        - { src: share/desk/bin,                  dest: .local/share/desk/bin }
+        - { src: share/desk/themes,               dest: .local/share/desk/themes }
+      register: desk_existing
+      tags: [links]
+
+    - name: Back up existing configs (*.pre-dotfiles)
+      command: mv "{{ item.stat.path }}" "{{ item.stat.path }}.pre-dotfiles"
+      loop: "{{ desk_existing.results }}"
+      loop_control:
+        label: "{{ item.item.dest }}"
+      when: item.stat.exists and not item.stat.islnk
+      tags: [links]
+
+    - name: Symlink configs into the dotfiles repo
+      file:
+        src: "{{ desk_src | realpath }}/{{ item.src }}"
+        dest: "{{ desk_home }}/{{ item.dest }}"
+        state: link
+        force: yes
+      loop: *desk_links
+      tags: [links]
+
+    # Monitor layout and scale differ per machine: seed once, never overwrite.
+    - name: Seed per-machine monitors.conf
+      copy:
+        src: "{{ desk_src }}/config/hypr/monitors.default.conf"
+        dest: "{{ desk_home }}/.config/hypr/monitors.conf"
+        force: no
+        mode: '0644'
+      tags: [links]
+
+    - name: Point btop at the generated theme
+      lineinfile:
+        path: "{{ desk_home }}/.config/btop/btop.conf"
+        regexp: '^color_theme\s*='
+        line: 'color_theme = "current"'
+        create: yes
+        mode: '0644'
+      tags: [links]
+
+    - name: Generate theme files (keeps current theme, defaults to tokyo-night)
+      command: "{{ desk_home }}/.local/share/desk/bin/desk-theme-set"
+      changed_when: false
+      tags: [links]

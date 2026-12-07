@@ -1,0 +1,13 @@
+#!/bin/bash
+# Cycle to the next background of the current theme.
+S="$HOME/.local/state/desk"
+THEME=$(cat "$S/current" 2>/dev/null || echo tokyo-night)
+mapfile -t BGS < <(find "$HOME/.local/share/desk/themes/$THEME/backgrounds" -maxdepth 1 -type f | sort)
+[ ${#BGS[@]} -eq 0 ] && exit 0
+CUR=$(readlink -f "$S/background")
+NEXT=${BGS[0]}
+for i in "${!BGS[@]}"; do
+  if [ "${BGS[$i]}" = "$CUR" ]; then NEXT=${BGS[$(( (i + 1) % ${#BGS[@]} ))]}; fi
+done
+ln -sfn "$NEXT" "$S/background"
+exec "$(dirname "$0")/desk-bg-apply"
