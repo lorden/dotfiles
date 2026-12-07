@@ -1,0 +1,7 @@
+# Overrides /usr/share/dbus-1/services/fr.emersion.mako.service so a
+# notification sent while mako is down starts the supervised mako.service
+# instead of an unsupervised mako outside systemd.
+[D-BUS Service]
+Name=org.freedesktop.Notifications
+Exec=/usr/bin/mako
+SystemdService=mako.service

@@ -1,0 +1,12 @@
+[Unit]
+Description=Desk: clipboard history, images (cliphist)
+PartOf=graphical-session.target desk-session.target
+After=graphical-session.target
+StartLimitIntervalSec=60
+StartLimitBurst=10
+
+[Service]
+ExecStart=/usr/bin/wl-paste --type image --watch /usr/bin/cliphist store
+Restart=always
+RestartSec=3
+

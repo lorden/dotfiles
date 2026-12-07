@@ -1,5 +1,4 @@
 #!/bin/bash
-# Show the current background (symlink in state dir) with swaybg.
-BG="$HOME/.local/state/desk/background"
-pkill -x swaybg
-[ -e "$BG" ] && setsid swaybg -i "$(readlink -f "$BG")" -m fill >/dev/null 2>&1 &
+# Show the current background (symlink ~/.local/state/desk/background).
+# swaybg runs as desk-wallpaper.service; restarting it picks up a new image.
+systemctl --user restart desk-wallpaper.service

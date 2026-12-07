@@ -24,6 +24,9 @@
       - mako-notifier
       - libnotify-bin
       - swaybg
+      - uwsm
+      - kanshi
+      - udiskie
       - swayosd
       - wlsunset
       - grim
@@ -56,6 +59,11 @@
         mode: '0755'
       loop:
         - .config/hypr/conf
+        - .config/kanshi
+        - .config/udiskie
+        - .config/systemd/user
+        - .config/uwsm
+        - .local/share/dbus-1/services
         - .config/waybar
         - .config/fuzzel
         - .config/ghostty
@@ -87,6 +95,21 @@
         - { src: config/kitty/kitty.conf,         dest: .config/kitty/kitty.conf }
         - { src: share/desk/bin,                  dest: .local/share/desk/bin }
         - { src: share/desk/themes,               dest: .local/share/desk/themes }
+        - { src: config/kanshi/config,             dest: .config/kanshi/config }
+        - { src: config/udiskie/config.yml,        dest: .config/udiskie/config.yml }
+        - { src: config/systemd/user/desk-session.target, dest: .config/systemd/user/desk-session.target }
+        - { src: config/systemd/user/desk-swayosd.service, dest: .config/systemd/user/desk-swayosd.service }
+        - { src: config/systemd/user/desk-kanshi.service, dest: .config/systemd/user/desk-kanshi.service }
+        - { src: config/systemd/user/desk-udiskie.service, dest: .config/systemd/user/desk-udiskie.service }
+        - { src: config/systemd/user/desk-nm-applet.service, dest: .config/systemd/user/desk-nm-applet.service }
+        - { src: config/systemd/user/desk-cliphist-text.service, dest: .config/systemd/user/desk-cliphist-text.service }
+        - { src: config/systemd/user/desk-cliphist-image.service, dest: .config/systemd/user/desk-cliphist-image.service }
+        - { src: config/systemd/user/desk-wallpaper.service, dest: .config/systemd/user/desk-wallpaper.service }
+        - { src: config/systemd/user/desk-waybar.service, dest: .config/systemd/user/desk-waybar.service }
+        - { src: config/uwsm/env,                  dest: .config/uwsm/env }
+        - { src: share/dbus-1/services/fr.emersion.mako.service, dest: .local/share/dbus-1/services/fr.emersion.mako.service }
+        - { src: config/systemd/user/mako.service.d, dest: .config/systemd/user/mako.service.d }
+        - { src: config/systemd/user/blueman-applet.service.d, dest: .config/systemd/user/blueman-applet.service.d }
       register: desk_existing
       tags: [links]
 
@@ -123,6 +146,19 @@
         line: 'color_theme = "current"'
         create: yes
         mode: '0644'
+      tags: [links]
+
+    # Session services (bar, OSD, applets...) are supervised systemd user units.
+    # Hyprland ignores XDG autostart; keep it that way under uwsm too, and
+    # hyprpaper is unused (swaybg draws the wallpaper).
+    - name: Enable desk-session.target
+      command: systemctl --user enable desk-session.target
+      changed_when: false
+      tags: [links]
+
+    - name: Mask XDG autostart and hyprpaper for the Hyprland session
+      command: systemctl --user mask xdg-desktop-autostart.target hyprpaper.service
+      changed_when: false
       tags: [links]
 
     - name: Generate theme files (keeps current theme, defaults to tokyo-night)

@@ -1,0 +1,15 @@
+# Own unit rather than the packaged waybar.service, which has
+# Requisite=graphical-session.target and so refuses to start in the plain
+# (non-uwsm) Hyprland session.
+[Unit]
+Description=Desk: top bar (waybar)
+PartOf=graphical-session.target desk-session.target
+After=graphical-session.target
+StartLimitIntervalSec=60
+StartLimitBurst=10
+
+[Service]
+ExecStart=/usr/bin/waybar
+ExecReload=/bin/kill -SIGUSR2 $MAINPID
+Restart=always
+RestartSec=3

@@ -20,5 +20,5 @@ awk -v n="$name" '
   !skip' "$config" > "$config.tmp"
 printf '\n# %s\nprofile %s {\n%s\n}\n' "$ids" "$name" "$lines" >> "$config.tmp"
 mv "$config.tmp" "$config"
-kanshictl reload >/dev/null 2>&1 || true
+systemctl --user reload desk-kanshi.service 2>/dev/null || pkill -HUP -x kanshi || true
 echo "Saved profile $name:"; echo "$lines"

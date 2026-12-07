@@ -1,0 +1,16 @@
+# Everything the Hyprland desktop needs running, each as a supervised service
+# that systemd restarts if it exits (they used to be one-shot `exec-once`s).
+# Under the uwsm session this starts with graphical-session.target; the plain
+# "Hyprland" session starts it from conf/autostart.conf.
+#   status:  systemctl --user list-dependencies desk-session.target
+#   logs:    journalctl --user -u <unit>
+[Unit]
+Description=Desk: Hyprland session services
+PartOf=graphical-session.target
+After=graphical-session.target
+Wants=desk-waybar.service mako.service hypridle.service blueman-applet.service
+Wants=desk-swayosd.service desk-kanshi.service desk-udiskie.service desk-nm-applet.service
+Wants=desk-cliphist-text.service desk-cliphist-image.service desk-wallpaper.service
+
+[Install]
+WantedBy=graphical-session.target

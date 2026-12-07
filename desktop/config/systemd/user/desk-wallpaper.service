@@ -1,0 +1,12 @@
+[Unit]
+Description=Desk: wallpaper (swaybg on ~/.local/state/desk/background)
+PartOf=graphical-session.target desk-session.target
+After=graphical-session.target
+StartLimitIntervalSec=60
+StartLimitBurst=10
+
+[Service]
+ExecStart=/bin/sh -c 'exec /usr/bin/swaybg -i "$(readlink -f "$HOME/.local/state/desk/background")" -m fill'
+Restart=always
+RestartSec=3
+

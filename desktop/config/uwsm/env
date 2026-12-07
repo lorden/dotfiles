@@ -1,0 +1,14 @@
+# Session environment for the uwsm-managed Hyprland session. uwsm exports it to
+# systemd before the session services start, so desk-session.target's bar and
+# applets see the same toolkit settings as apps Hyprland launches. Mirrors the
+# toolkit lines of hypr/conf/envs.conf (kept for the plain session); uwsm sets
+# XDG_CURRENT_DESKTOP / XDG_SESSION_* itself.
+export XCURSOR_SIZE=24
+export HYPRCURSOR_SIZE=24
+export TERMINAL=ghostty
+export GDK_BACKEND=wayland,x11,*
+export QT_QPA_PLATFORM='wayland;xcb'
+export SDL_VIDEODRIVER=wayland,x11
+export MOZ_ENABLE_WAYLAND=1
+export ELECTRON_OZONE_PLATFORM_HINT=wayland
+export OZONE_PLATFORM=wayland

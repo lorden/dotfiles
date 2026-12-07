@@ -1,0 +1,10 @@
+#!/bin/bash
+# desk-session-start: start desk-session.target (bar, notifications, OSD, idle,
+# kanshi, applets, clipboard, wallpaper) in the plain "Hyprland" session. The
+# uwsm session starts it with graphical-session.target, so this does nothing there.
+systemctl --user is-active -q graphical-session.target && exit 0
+# The services need the session's WAYLAND_DISPLAY, HYPRLAND_INSTANCE_SIGNATURE...
+dbus-update-activation-environment --systemd --all
+# Units left failed by a previous session's logout would otherwise refuse to start.
+systemctl --user reset-failed 2>/dev/null
+exec systemctl --user start desk-session.target
