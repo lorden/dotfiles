@@ -150,14 +150,15 @@
 
     # Session services (bar, OSD, applets...) are supervised systemd user units.
     # Hyprland ignores XDG autostart; keep it that way under uwsm too, and
-    # hyprpaper is unused (swaybg draws the wallpaper).
+    # hyprpaper is unused (swaybg draws the wallpaper), and waybar.service would
+    # start a second bar next to desk-waybar.service.
     - name: Enable desk-session.target
       command: systemctl --user enable desk-session.target
       changed_when: false
       tags: [links]
 
     - name: Mask XDG autostart and hyprpaper for the Hyprland session
-      command: systemctl --user mask xdg-desktop-autostart.target hyprpaper.service
+      command: systemctl --user mask xdg-desktop-autostart.target hyprpaper.service waybar.service
       changed_when: false
       tags: [links]
 

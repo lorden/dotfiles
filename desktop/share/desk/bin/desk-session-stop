@@ -1,0 +1,13 @@
+#!/bin/bash
+# desk-session-stop: run by Hyprland on exit (exec-shutdown in autostart.conf).
+#
+# Linger is on, so the systemd user manager outlives each login. The plain
+# "Hyprland" session never ends graphical-session.target, so without this its
+# services keep restarting against the dead display, and a stale
+# xdg-desktop-portal makes the next login's bar, OSD and terminal hang ~50 s at
+# startup waiting for it (seen 2026-12-07). uwsm stops all of this itself;
+# running it there as well is harmless.
+systemctl --user --no-block stop desk-session.target hypridle.service \
+  xdg-desktop-portal.service xdg-desktop-portal-hyprland.service \
+  xdg-desktop-portal-gtk.service xdg-document-portal.service 2>/dev/null
+exit 0
